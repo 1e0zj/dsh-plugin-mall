@@ -14,7 +14,7 @@ import { EventEmitter } from "node:events";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { dump, load } from "js-yaml";
-import { DEFAULT_PROFILE_BUNDLES, PROFILE_TEMPLATES, initProfile, resolveProfileDir } from "@deepseek-ai/dsh-app-boot";
+import { initProfile, resolveProfileDir } from "@deepseek-ai/dsh-app-boot";
 import { describeBuildScripts, npmNameOf } from "./github.js";
 import { clearPendingApprovalPause, commitPendingSnapshot, createProfileSnapshot, describeRollbackRebuild, markPendingApprovalPause, markPendingSnapshot, mcpEntryAuditForInstall, pausedCandidateBeforeState, pendingApprovalPaused, pnpmGuardEnv, pnpmSpawnPlan, readValidatedPendingSnapshot, rollbackPendingSnapshot, validatePendingProfile, validateRemoveCompletion } from "./guard.js";
 import { stripTerminalControlSequences } from "./terminal.js";
@@ -121,6 +121,34 @@ function serializePatchLines(lines) {
   const hasEntries = next.split("\n").some((line) => /^\s*-\s/.test(line));
   return hasEntries ? `${next}\n` : `${next}\n[]\n`;
 }
+
+// ── profile templates ───────────────────────────────────────────────────────
+//
+// dsh 0.1.x exported `DEFAULT_PROFILE_BUNDLES` and `PROFILE_TEMPLATES` from
+// @deepseek-ai/dsh-app-boot; 0.2 moved them to
+// @deepseek-ai/dsh-official-bundles (a template is now `{ bundles }` instead of
+// the bundle list itself) and stopped re-exporting them from app-boot. A static
+// named import of the moved constants aborts this whole bundle at import time
+// on 0.2 — the loader only reports it as "1 entry did not activate":
+//
+//   SyntaxError: The requested module '@deepseek-ai/dsh-app-boot' does not
+//   provide an export named 'DEFAULT_PROFILE_BUNDLES'
+//
+// The moved package is not projected into a profile's node_modules, so a
+// profile plugin cannot import the host's copy; the shipped list is inlined
+// below instead. It only feeds `ensureProfile` (the first-use initialization of
+// a profile that does not exist yet) and stays compatible with 0.1, whose
+// templates were bare bundle lists. Keep it in sync with PROFILE_TEMPLATES in
+// the host's dsh-official-bundles.
+const PROFILE_TEMPLATES = {
+  acp: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-acp-app"],
+  web: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"],
+  headless: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-headless"],
+  sdk: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-sdk-app"],
+  "sdk-minimal": ["@deepseek-ai/dsh-sdk-minimal"],
+};
+/** Bundle list a `dsh plugin` init uses for a profile name with no template. */
+const DEFAULT_PROFILE_BUNDLES = ["@deepseek-ai/dsh-base"];
 
 // ── profile management ──────────────────────────────────────────────────────
 
